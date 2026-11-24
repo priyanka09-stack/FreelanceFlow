@@ -5,6 +5,7 @@ import psycopg2, psycopg2.extras
 from pymongo import MongoClient
 from flask import Flask, request, session, Response
 from dotenv import load_dotenv
+import re
 load_dotenv()
 
 
@@ -86,7 +87,7 @@ def db_error(e):
 
 def body():
     return request.get_json(silent=True) or {}
-
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 @app.get("/")                                                                        #auth
@@ -104,15 +105,65 @@ def spa_fallback(e):
 @app.post("/api/login")
 def login():
     b = body()
-    with tx() as c:   # login runs as the owner so it can verify the bcrypt hash
+    email = (b.get("email") or "").strip().lower()      # emails hamesha lowercase mein compare honge
+    with tx() as c:   # login owner ki tarah chalta hai taaki bcrypt hash verify ho sake
         c.execute("SELECT user_id, name, email, role FROM users WHERE email=%s AND password_hash = crypt(%s, password_hash)",
-                  (b.get("email", "").strip(), b.get("password", "")))
+                  (email, b.get("password") or ""))
         u = c.fetchone()
     if not u:
         return err("Wrong email or password", 401)
+    session.clear()
     session.update(uid=u["user_id"], name=u["name"], role=u["role"])
     audit("LOGIN", "user", u["user_id"])
     return out(u)
+
+
+@app.post("/api/register")
+def register():
+    b = body()
+    name = (b.get("name") or "").strip()
+    email = (b.get("email") or "").strip().lower()
+    password = b.get("password") or ""
+    role = b.get("role")
+
+    if role not in ("client", "freelancer"):            # admin signup se kabhi nahi banega
+        return err("Choose an account type: client or freelancer")
+    if len(name) < 2:
+        return err("Please enter your name")
+    if not EMAIL_RE.match(email) or len(email) > 120:
+        return err("Please enter a valid email")
+    if len(password) < 8:
+        return err("Password must be at least 8 characters")
+
+    rate = None
+    if role == "freelancer" and str(b.get("hourly_rate") or "").strip():
+        try:
+            rate = float(b["hourly_rate"])
+        except ValueError:
+            return err("Hourly rate must be a number")
+        if rate <= 0:
+            return err("Hourly rate must be greater than 0")
+
+    with tx() as c:    # owner role: users table pe INSERT sirf yahin allowed hai
+        c.execute("SELECT 1 FROM users WHERE email=%s", (email,))
+        if c.fetchone():
+            return err("An account with this email already exists", 409)
+        c.execute("""INSERT INTO users(name, email, password_hash, role)
+                     VALUES (%s, %s, crypt(%s, gen_salt('bf')), %s)
+                     RETURNING user_id, name, email, role""", (name, email, password, role))
+        u = c.fetchone()
+        if role == "client":
+            c.execute("INSERT INTO client_profiles(user_id, company) VALUES (%s, %s)",
+                      (u["user_id"], (b.get("company") or "").strip() or None))
+        else:
+            skills = [s.strip() for s in (b.get("skills") or "").split(",") if s.strip()]
+            c.execute("INSERT INTO freelancer_profiles(user_id, skills, hourly_rate) VALUES (%s, %s, %s)",
+                      (u["user_id"], skills, rate))
+
+    session.clear()
+    session.update(uid=u["user_id"], name=u["name"], role=u["role"])   # signup ke baad seedha login
+    audit("REGISTER", "user", u["user_id"], {"role": role})
+    return out(u, 201)
 
 @app.post("/api/logout")
 def logout():

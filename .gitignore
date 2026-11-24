@@ -1,15 +1,13 @@
+# Node.js
 node_modules/
-__pycache__/
-*.pyc
-.env
+dist/
 
-venv/
-.venv/
+# Python
 __pycache__/
 *.py[cod]
+venv/
+.venv/
 
+# Environment variables
 .env
 .env.*
-
-node_modules/
-
