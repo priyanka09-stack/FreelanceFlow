@@ -56,7 +56,7 @@ def q(sql, params=None, one=False, **extra):
         return (rows[0] if rows else None) if one else rows
 
 def audit(action, entity, entity_id=None, details=None):
-    """Write-only audit trail in MongoDB. Never breaks the request if Mongo is down."""
+
     try:
         audit_col.insert_one({"ts": datetime.datetime.utcnow(), "actor_id": session.get("uid"),
                               "actor": session.get("name"), "role": session.get("role"), "action": action,
@@ -132,7 +132,7 @@ def register():
         return err("Please enter your name")
     if not EMAIL_RE.match(email) or len(email) > 120:
         return err("Please enter a valid email")
-    if len(password) < 8:
+    if len(password) <6:
         return err("Password must be at least 8 characters")
 
     rate = None

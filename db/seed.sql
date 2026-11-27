@@ -1,4 +1,4 @@
--- demo data for FreelanceFlow (users, projects, proposals, contracts, milestones, invoices, payments, disputes)
+-- demo data  -- users, projects, proposals, contracts, milestones, invoices, payments, disputes
 INSERT INTO users(name,email,password_hash,role) VALUES
  ('Admin','admin@ff.com',      crypt('pass123',gen_salt('bf')),'admin'),
  ('Acme Corp','acme@ff.com',   crypt('pass123',gen_salt('bf')),'client'),

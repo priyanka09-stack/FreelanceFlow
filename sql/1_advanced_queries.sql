@@ -1,12 +1,10 @@
--- join
--- inner join - contract + project + both parties
 SELECT c.contract_id, p.title, cu.name AS client, fu.name AS freelancer, c.agreed_amount
 FROM contracts c
 JOIN projects p ON p.project_id = c.project_id
 JOIN users cu ON cu.user_id = c.client_id
 JOIN users fu ON fu.user_id = c.freelancer_id;
 
--
+
 SELECT p.project_id, p.title, COUNT(pr.proposal_id) AS proposals
 FROM projects p LEFT JOIN proposals pr ON pr.project_id = p.project_id
 GROUP BY p.project_id, p.title ORDER BY proposals DESC;
@@ -19,10 +17,8 @@ FULL OUTER JOIN contracts c ON c.freelancer_id = u.user_id;
 SELECT a.title AS project_a, b.title AS project_b, a.budget AS budget_a, b.budget AS budget_b
 FROM projects a JOIN projects b ON a.client_id = b.client_id AND a.project_id < b.project_id;
 
--- subquery
 SELECT title, budget FROM projects WHERE budget > (SELECT AVG(budget) FROM projects);
 
--- open projects nobody has bid on yet.
 SELECT p.title FROM projects p
 WHERE p.status = 'open' AND NOT EXISTS (SELECT 1 FROM proposals pr WHERE pr.project_id = p.project_id);
 
@@ -45,17 +41,14 @@ SELECT user_id FROM users WHERE role = 'freelancer' EXCEPT SELECT freelancer_id 
 SELECT client_id, SUM(budget) AS total_budget, COUNT(*) FILTER (WHERE status = 'open') AS open_projects
 FROM projects GROUP BY client_id HAVING COUNT(*) >= 2;
 
--- window function
--- rank -- leaderboard of freelancers by net earnings 
+-- window function 
 SELECT name, net_earned, RANK() OVER (ORDER BY net_earned DESC) AS rnk FROM v_freelancer_earnings;
 
---  the cheapest proposal for each project
 SELECT * FROM (
   SELECT pr.project_id, pr.freelancer_id, pr.quote,
          ROW_NUMBER() OVER (PARTITION BY pr.project_id ORDER BY pr.quote) AS rn
   FROM proposals pr) x WHERE rn = 1;
 
---  cumulative money paid in payment order
 SELECT payment_id, paid_at::date, amount, SUM(amount) OVER (ORDER BY paid_at, payment_id) AS running_total FROM payments;
 
 -- gap between consecutive invoice

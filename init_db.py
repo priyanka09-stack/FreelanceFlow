@@ -1,4 +1,4 @@
-import os, psycopg2                                  #creates the database -- if missing , then loads schema.sql and seed.sql
+import os, psycopg2                                 
 from psycopg2 import sql
 from dotenv import load_dotenv
 load_dotenv()
