@@ -10,7 +10,7 @@ CREATE TABLE status_history (
 );
 CREATE TABLE notifications (
   note_id      SERIAL PRIMARY KEY,
-  user_id      INT NOT NULL REFERENCES users,
+  user_id      INT NOT NULL REERENCES users,
   milestone_id INT REFERENCES milestones ON DELETE CASCADE,
   kind         VARCHAR(20) NOT NULL,
   message      TEXT NOT NULL,
